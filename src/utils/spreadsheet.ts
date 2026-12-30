@@ -4,6 +4,7 @@ import type {
   ChartDataPoint,
   ColumnProfile,
   ColumnType,
+  GroupSummary,
   SheetDataset,
   SortConfig,
 } from '../types';
@@ -508,6 +509,80 @@ export function pickBestCategoryColumn(dataset: SheetDataset): ColumnProfile | n
     dataset.columns.find((c) => c.type !== 'number') ??
     dataset.columns[0]
   );
+}
+
+export function computeGroupSummaries(
+  dataset: SheetDataset,
+  maxCategories = 2,
+  maxGroups = 12
+): GroupSummary[] {
+  const numericCols = dataset.columns.filter((c) => c.type === 'number').slice(0, 6);
+  if (numericCols.length === 0) return [];
+
+  const categoryCols = dataset.columns
+    .filter(
+      (c) =>
+        (c.type === 'text' || c.type === 'boolean') &&
+        c.uniqueCount >= 2 &&
+        c.uniqueCount <= 15 &&
+        c.uniqueCount < dataset.summary.totalRows
+    )
+    .sort((a, b) => Math.abs(a.uniqueCount - 6) - Math.abs(b.uniqueCount - 6))
+    .slice(0, maxCategories);
+
+  return categoryCols.map((catCol) => {
+    const groupMap = new Map<
+      string,
+      {
+        count: number;
+        sums: Record<string, number>;
+        counts: Record<string, number>;
+        maxes: Record<string, number>;
+      }
+    >();
+
+    for (const row of dataset.rows) {
+      const rawLabel = row[catCol.index];
+      const label = rawLabel === null || rawLabel === '' ? '(Empty)' : String(rawLabel);
+
+      let entry = groupMap.get(label);
+      if (!entry) {
+        entry = { count: 0, sums: {}, counts: {}, maxes: {} };
+        groupMap.set(label, entry);
+      }
+      entry.count++;
+
+      for (const numCol of numericCols) {
+        const val = row[numCol.index];
+        const num = typeof val === 'number' ? val : parseNumericValue(val);
+        if (num === null) continue;
+        entry.sums[numCol.name] = (entry.sums[numCol.name] ?? 0) + num;
+        entry.counts[numCol.name] = (entry.counts[numCol.name] ?? 0) + 1;
+        entry.maxes[numCol.name] =
+          entry.maxes[numCol.name] === undefined ? num : Math.max(entry.maxes[numCol.name], num);
+      }
+    }
+
+    const groups = Array.from(groupMap.entries())
+      .map(([label, entry]) => {
+        const metrics: Record<string, { sum: number; avg: number; max: number }> = {};
+        for (const numCol of numericCols) {
+          const c = entry.counts[numCol.name] ?? 0;
+          if (c > 0) {
+            metrics[numCol.name] = {
+              sum: roundTo(entry.sums[numCol.name], 2),
+              avg: roundTo(entry.sums[numCol.name] / c, 2),
+              max: roundTo(entry.maxes[numCol.name], 2),
+            };
+          }
+        }
+        return { label, count: entry.count, metrics };
+      })
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+      .slice(0, maxGroups);
+
+    return { groupBy: catCol.name, groups };
+  });
 }
 
 export function formatNumber(value: number, maxDecimals = 2): string {

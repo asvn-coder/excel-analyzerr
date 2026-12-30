@@ -70,6 +70,17 @@ export interface ChatMessage {
   format?: OutputFormat;
   createdAt: number;
   error?: boolean;
+  streaming?: boolean;
+  retryQuery?: string;
+}
+
+export interface GroupSummary {
+  groupBy: string;
+  groups: Array<{
+    label: string;
+    count: number;
+    metrics: Record<string, { sum: number; avg: number; max: number }>;
+  }>;
 }
 
 export interface AnalyzePayload {
@@ -89,6 +100,7 @@ export interface AnalyzePayload {
     avg?: number;
     topValues: TopValue[];
   }>;
+  groupSummaries?: GroupSummary[];
   headers: string[];
   sampleRows: CellValue[][];
   history: Array<{ role: 'user' | 'assistant'; content: string }>;

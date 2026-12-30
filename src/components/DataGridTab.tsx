@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -27,13 +27,14 @@ const PAGE_SIZE_OPTIONS = [25, 50, 100, 200];
 
 export function DataGridTab({ dataset, fileName }: DataGridTabProps) {
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearch = useDeferredValue(searchQuery);
   const [sortConfig, setSortConfig] = useState<SortConfig | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
 
   const filteredRows = useMemo(
-    () => filterAndSortRows(dataset, searchQuery, sortConfig),
-    [dataset, searchQuery, sortConfig]
+    () => filterAndSortRows(dataset, deferredSearch, sortConfig),
+    [dataset, deferredSearch, sortConfig]
   );
 
   const paginated = useMemo(

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   aggregateChartData,
   buildSheetDataset,
+  computeGroupSummaries,
   filterAndSortRows,
   paginateRows,
   parseBooleanValue,
@@ -146,4 +147,25 @@ test('pickBestCategoryColumn prefers repeating text categories over unique IDs',
   ]);
   const picked = pickBestCategoryColumn(sheet);
   assert.equal(picked?.name, 'Department');
+});
+
+test('computeGroupSummaries computes exact sum, avg, and max per category across all rows', () => {
+  const sheet = buildSheetDataset('Team', [
+    ['Department', 'Salary', 'Bonus'],
+    ['Engineering', 100000, 10000],
+    ['Engineering', 140000, 18000],
+    ['Sales', 80000, 15000],
+    ['Sales', 90000, 20000],
+  ]);
+
+  const summaries = computeGroupSummaries(sheet, 1, 10);
+  assert.equal(summaries.length, 1);
+  assert.equal(summaries[0].groupBy, 'Department');
+  const eng = summaries[0].groups.find((g) => g.label === 'Engineering');
+  const sales = summaries[0].groups.find((g) => g.label === 'Sales');
+  assert.equal(eng?.metrics.Salary.sum, 240000);
+  assert.equal(eng?.metrics.Salary.max, 140000);
+  assert.equal(eng?.metrics.Salary.avg, 120000);
+  assert.equal(sales?.metrics.Bonus.sum, 35000);
+  assert.equal(sales?.metrics.Bonus.max, 20000);
 });
