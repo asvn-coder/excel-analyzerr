@@ -1,0 +1,6 @@
+{
+  "name": "Smart Excel Analyzer",
+  "description": "Upload Excel or CSV files to automatically clean data, inspect summary statistics, visualize interactive charts, and ask AI questions for instant structured insights.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
